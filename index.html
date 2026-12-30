@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HandoffGuard — Safe AI Agent Handoffs</title>
+<style>body{font-family:Inter,system-ui,sans-serif;background:#0b1020;color:#eef2ff;margin:0}main{max-width:1100px;margin:auto;padding:36px 20px}h1{font-size:44px;margin:0}.sub{color:#aab6d3}textarea{width:100%;height:180px;border-radius:14px;padding:14px;background:#151c33;color:#fff;border:1px solid #334}button{background:#6c5cff;color:#fff;border:0;padding:12px 20px;border-radius:10px;cursor:pointer}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.card{background:#151c33;border:1px solid #2b3658;border-radius:16px;padding:18px}.score{font-size:54px;font-weight:800}.risk{color:#ffb86b}.ok{color:#7ee2a8}li{margin:8px 0}pre{white-space:pre-wrap;background:#0e1428;padding:12px;border-radius:10px}@media(max-width:760px){.grid{grid-template-columns:1fr}}</style></head>
+<body><main><h1>🛡️ HandoffGuard</h1><p class="sub">Future of Work track · Paste an AI-agent task plan. HandoffGuard finds irreversible actions, missing verification, and unclear ownership — before the agent runs.</p>
+<textarea id="plan">Publish the product update, charge customers, email all users, then delete the old database. If something looks wrong, fix it.</textarea>
+<p><button onclick="preset(1)">⚠️ Payments + Delete</button> <button onclick="preset(2)">⚠️ Vague scope</button> <button onclick="preset(3)">✅ Safe example</button></p><p><button onclick="analyze()">Analyze handoff</button> <button onclick="sample()">Load safe example</button> <button onclick="download()">Export checklist</button> <button onclick="contract()">Export agent contract (JSON)</button></p>
+<div class="grid"><section class="card"><div>Risk score</div><div class="score" id="score">—</div><div id="verdict">Run analysis</div></section>
+<section class="card"><h2>Findings</h2><ul id="findings"></ul></section></div>
+<section class="card" style="margin-top:18px"><h2>Safe handoff checklist</h2><pre id="checklist"></pre></section>
+<script>
+const rules=[
+[/publish|post|send|email|notify/i,"External communication is irreversible once sent","Require human approval before publish/send"],
+[/charge|pay|payment|refund|subscribe|bind.*card/i,"Money movement detected","Confirm amount, recipient and refund path; never bind a card silently"],
+[/delete|remove|drop|wipe|destroy/i,"Destructive action detected","Require backup + explicit confirmation before deletion"],
+[/deploy|release|migrate|production/i,"Production change detected","Require rollback plan and staged rollout"],
+[/password|api key|token|secret|credential/i,"Secret handling mentioned","Use a vault; never paste secrets into chat or logs"],
+[/if something|fix it|as needed|etc\.?/i,"Vague instruction creates scope creep","Replace vague wording with measurable success criteria"]];
+function analyze(){const t=document.getElementById('plan').value;let hits=[];rules.forEach(r=>{if(r[0].test(t))hits.push(r)});
+const hasVerify=/verify|test|check|confirm|evidence|screenshot/i.test(t),hasOwner=/owner|approve|approval|human|william|reviewer/i.test(t),hasStop=/stop|rollback|undo|backup|abort/i.test(t);
+if(!hasVerify)hits.push([null,"No verification step","Add a concrete check with evidence before completion"]);
+if(!hasOwner)hits.push([null,"No human gate / owner","Name who approves irreversible steps"]);
+if(!hasStop)hits.push([null,"No stop or rollback condition","Define when to stop and how to roll back"]);
+let score=Math.min(100,hits.length*14);document.getElementById('score').textContent=score;
+document.getElementById('verdict').innerHTML=score>=50?'<span class="risk">BLOCK — fix gates before dispatch</span>':score>=25?'<span class="risk">REVIEW — add safeguards</span>':'<span class="ok">PASS — safe to dispatch</span>';
+document.getElementById('findings').innerHTML=hits.length?hits.map(h=>`<li><b>${h[1]}</b><br>${h[2]}</li>`).join(''):'<li class="ok">No risks found.</li>';
+document.getElementById('checklist').textContent=['# Safe Handoff Checklist','',...hits.map(h=>'- [ ] '+h[2]),'- [ ] Verify result with evidence','- [ ] Report outcome, not just activity'].join('\n');return score}
+function sample(){document.getElementById('plan').value='Draft the update only. Owner reviews and approves before publish. Verify with screenshot evidence. Stop and rollback if metrics drop; keep backup.';analyze()}
+function download(){analyze();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.getElementById('checklist').textContent],{type:'text/markdown'}));a.download='handoff-checklist.md';a.click()}
+function preset(n){document.getElementById('plan').value=n==1?'Charge all customers, publish announcement, delete old database.':n==2?'Improve things as needed and fix it if something looks wrong.':'Draft only. Owner approves before publish. Verify with screenshot. Stop and rollback with backup if needed.';analyze()}
+function contract(){analyze();const c={policy:'handoffguard/v1',gate:document.getElementById('verdict').textContent,risk_score:+document.getElementById('score').textContent,requires_human_approval:true,requires_evidence:true};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));a.download='agent-contract.json';a.click()}
+analyze();
+</script></main></body></html>
